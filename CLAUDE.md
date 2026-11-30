@@ -38,15 +38,50 @@ no deps). They cover only the **Electron-free surface**: `deriveCertLabel`, `par
 Anything touching `app.getPath` (`resolveLabel`, the mappings-store CRUD, secrets) needs
 the Electron runtime and is exercised manually, not unit-tested.
 
-## CI (.github/workflows)
+## CI & releases (.github/workflows)
 
 - **ci.yml** — on PRs to master/main: runs `npm test` (ubuntu, Electron binary download
   skipped) + `npm run pack` (windows) to prove it still packages. No publish.
-- **release.yml** — on push to master: auto-increments the version (`npm version`),
-  commits it back as `ci: release v<x> [skip ci]`, tags it, then builds + publishes the
-  installers to GitHub Releases. Loop-safe (the `[skip ci]` commit + GITHUB_TOKEN pushes
-  don't re-trigger). Needs the bot to be able to push to master (branch-protection bypass).
-  NOTE: trigger/checkout/push all target `master` — confirm that's the repo's default branch.
+- **release.yml** — on push to master (a PR merge counts) and manually
+  (`workflow_dispatch`, bump choice patch/minor/major, default patch). Sequence:
+
+  1. checkout master → `npm ci`
+  2. `npm version <bump>` → commit `ci: release v<x> [skip ci]` + annotated tag `v<x>`
+     on master → push.
+  3. `npm run dist -- --publish always` — **the dist script runs `version:patch` AGAIN**
+     (package.json: `dist = npm run version:patch && electron-builder --win`, no tag),
+     then electron-builder builds NSIS + portable with that second version and publishes
+     to GitHub Releases.
+
+  Verified behavior (re-checked against tags + Releases API 2026-11-30, release v0.1.8):
+
+  - **Releases are TWO patches ahead of master's version at merge.** Master at merge `V`
+    → bot tag/commit `v(V+1)` → published release **`V+2`**. Example: master 0.1.6 → tag
+    `v0.1.7` → release v0.1.8. There is never a release for the bot-tag number, so
+    release numbers skip (v0.1.7 was skipped entirely).
+  - **After each run master's package.json = release − 1**; the next run's
+    `npm version patch` bumps from there. Versions never collide, but the bot tag and
+    the release never match.
+  - **To land a target release R via a dev→master PR:** master's package.json must read
+    `R−2` at merge time. If the PR carries no version change, the release is simply
+    master's current version + 2.
+  - **electron-builder's release tag targets the default branch, not master** — the
+    release is created with `target_commitish=development`, so the `v(release)` tag
+    (e.g. v0.1.8) points at the development tip while the bot tag `v(V+1)` points at the
+    master release commit. Two tags per cycle.
+  - Assets per release: `Certiorari-<v>-setup.exe`, `Certiorari-<v>-portable.exe`,
+    `Certiorari-<v>-setup.exe.blockmap`, `latest.yml`.
+  - Loop-safe: the bump commit carries `[skip ci]` AND pushes made with the built-in
+    `GITHUB_TOKEN` don't trigger workflows. Needs the bot to push to master
+    (branch-protection bypass).
+  - **Version bumps live only on master** — development/feature branches normally carry
+    stale versions (dev sat at 0.1.2 while master released 0.1.5). Don't `npm version`
+    in a PR unless deliberately targeting a release number (remember the +2).
+  - Note: `npm run dist` locally ALSO bumps the version (`version:patch`) — running it
+    casually dirties package.json/package-lock.json.
+  - Default branch is `development`; releases trigger only on `master` pushes
+    (`master` is not the default branch — checkout/push in release.yml target it
+    explicitly).
 
 ## The core mechanism (how a chosen cert gets presented)
 
