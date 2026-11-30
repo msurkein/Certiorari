@@ -11,6 +11,11 @@ let currentPartition = null; // partition of the live webview (nuked on cert cha
 let pickerResolve = null; // set while the picker modal is open
 let unlockTarget = null; // cert being edited in the unlock modal
 
+// Picker sort state. Defaults to name ascending; persists across picker opens
+// for the lifetime of the window.
+let sortKey = 'name'; // 'name' | 'expires'
+let sortDir = 'asc'; // 'asc' | 'desc'
+
 // Popup mode: main opened this window for a link the site targeted at a new
 // window (window.open / target="_blank"). The query string carries the URL to
 // open and the opener's partition, so we join its TLS session (same cert,
@@ -129,6 +134,8 @@ function renderPicker(filter) {
     return tokens.every((t) => haystack.includes(t));
   });
 
+  sortMatches(matches);
+
   for (const c of matches) {
     const row = document.createElement('div');
     row.className = 'cert-row';
@@ -221,6 +228,60 @@ function expiryBadge(notAfter) {
   el.title = days === 1 ? '1 day until expiration' : `${days} days until expiration`;
   return el;
 }
+
+// ---- sorting --------------------------------------------------------------
+// Case-insensitive, numeric-aware name compare ("Cert 2" < "Cert 10"),
+// falling back to sublabel then thumbprint so the order is fully deterministic.
+function cmpName(a, b) {
+  const opts = { sensitivity: 'base', numeric: true };
+  return (
+    (a.label || '').localeCompare(b.label || '', undefined, opts) ||
+    (a.sublabel || '').localeCompare(b.sublabel || '', undefined, opts) ||
+    (a.thumbprint || '').localeCompare(b.thumbprint || '')
+  );
+}
+
+// Sorts `matches` in place according to sortKey/sortDir. Expiry ties break by
+// name in the same direction, so toggling reverses the whole column.
+function sortMatches(matches) {
+  const dir = sortDir === 'asc' ? 1 : -1;
+  matches.sort((a, b) => {
+    if (sortKey === 'expires') {
+      const ta = new Date(a.notAfter).getTime() || 0;
+      const tb = new Date(b.notAfter).getTime() || 0;
+      if (ta !== tb) return (ta - tb) * dir;
+      return cmpName(a, b) * dir;
+    }
+    return cmpName(a, b) * dir;
+  });
+}
+
+function renderSortControls() {
+  const buttons = [
+    ['name', $('sort-name')],
+    ['expires', $('sort-expires')],
+  ];
+  for (const [key, el] of buttons) {
+    const active = sortKey === key;
+    el.classList.toggle('active', active);
+    el.querySelector('.sort-arrow').textContent = active ? (sortDir === 'asc' ? '▴' : '▾') : '';
+  }
+}
+
+function setSort(key) {
+  if (sortKey === key) {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortKey = key;
+    sortDir = 'asc';
+  }
+  renderSortControls();
+  renderPicker($('picker-search').value);
+}
+
+$('sort-name').addEventListener('click', () => setSort('name'));
+$('sort-expires').addEventListener('click', () => setSort('expires'));
+renderSortControls();
 
 $('picker-search').addEventListener('input', (e) => renderPicker(e.target.value));
 $('picker-clear').addEventListener('click', () => {

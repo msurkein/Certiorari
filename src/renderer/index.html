@@ -93,7 +93,17 @@
             ✕
           </button>
         </div>
-        <div id="picker-count" class="picker-count"></div>
+        <div class="picker-meta">
+          <div id="picker-count" class="picker-count"></div>
+          <div class="sort-bar" role="group" aria-label="Sort certificates">
+            <button type="button" class="sort-btn" id="sort-name" title="Sort by name">
+              Name <span class="sort-arrow"></span>
+            </button>
+            <button type="button" class="sort-btn" id="sort-expires" title="Sort by expiration date">
+              Expires <span class="sort-arrow"></span>
+            </button>
+          </div>
+        </div>
         <div id="picker-list" class="picker-list"></div>
         <p id="picker-empty" class="muted hidden">
           No certificates with a private key were found in your Personal store.
