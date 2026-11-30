@@ -300,7 +300,13 @@ button:focus-visible { outline: none; box-shadow: var(--ring); }
 }
 .search-clear:hover { background: var(--surface-3); color: var(--text); }
 
-.picker-count { font-size: 12px; color: var(--muted); margin: 0 2px 10px; min-height: 14px; }
+.picker-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; min-height: 14px; }
+.picker-count { font-size: 12px; color: var(--muted); }
+.sort-bar { display: flex; gap: 6px; }
+.sort-btn { font-size: 12px; padding: 2px 9px; color: var(--muted); border-radius: 7px; }
+.sort-btn:hover { color: var(--text); }
+.sort-btn.active { color: var(--text); border-color: var(--border-strong); background: var(--surface-3); }
+.sort-arrow { font-size: 10px; margin-left: 1px; }
 #picker-nomatch { margin-top: 12px; }
 
 .cr-label mark, .cr-sub mark {
